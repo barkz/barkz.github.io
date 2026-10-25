@@ -1,7 +1,7 @@
 /* ==========================================================================
    WuBu — home page only
-   The live Clocktastic desktop mockup and its opacity slider, plus the
-   spark burst on the role tag. Loads after site.js.
+   The live Clocktastic desktop mockup, its opacity slider and the
+   spring-driven drag. Loads after site.js.
    ========================================================================== */
 (function () {
   var reduceM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -57,30 +57,104 @@
   function setOp() { clock.style.setProperty("--glass", op.value / 100); opv.textContent = op.value + "%"; }
   op.addEventListener("input", setOp); setOp();
 
-  // Drag the clock around the mock desktop, kept below the menu bar. The position is stored as
-  // percentages of the desk so it scales with the page; arrow keys nudge it when it has focus.
-  var desk = clock.parentElement, MENU = 26, drag = null;
-  function place(x, y) {
-    var dw = desk.clientWidth, dh = desk.clientHeight;
-    x = Math.max(0, Math.min(x, dw - clock.offsetWidth));
-    y = Math.max(MENU, Math.min(y, dh - clock.offsetHeight));
-    clock.style.left = (x / dw * 100) + "%"; clock.style.top = (y / dh * 100) + "%"; clock.style.right = "auto";
+  // Drag the clock around the mock desktop, kept below the menu bar. It tracks the pointer 1:1
+  // from where you grabbed it and rubber-bands past the edges. On release the pointer's velocity
+  // hands off to a spring aimed at where that momentum would carry it. Springs always run from
+  // the clock's live position, so it can be caught and redirected mid-flight. Arrow keys nudge it.
+  var desk = clock.parentElement, MENU = 26, LIFT = reduceM ? 1 : 1.03, drag = null, raf = 0, lastT = 0, fx = 0, fy = 0;
+
+  // A spring described the way Apple tunes them: response (seconds, lower is snappier) and
+  // damping ratio (1 settles without overshoot, below 1 bounces). Velocity is in units per second.
+  function Spring(x, eps) { this.x = this.to = x; this.v = 0; this.response = .4; this.damping = 1; this.eps = eps; }
+  Spring.prototype.set = function (to, response, damping, v) { this.to = to; this.response = response; this.damping = damping; if (v !== undefined) this.v = v; };
+  Spring.prototype.step = function (dt) {
+    if (reduceM) { this.x = this.to; this.v = 0; return; }
+    var k = Math.pow(2 * Math.PI / this.response, 2), c = 4 * Math.PI * this.damping / this.response, n = Math.ceil(dt * 240), h = dt / n;
+    for (var i = 0; i < n; i++) { this.v += (-k * (this.x - this.to) - c * this.v) * h; this.x += this.v * h; }
+  };
+  Spring.prototype.settled = function () {
+    if (Math.abs(this.x - this.to) > this.eps || Math.abs(this.v) > this.eps * 20) return false;
+    this.x = this.to; this.v = 0; return true;
+  };
+  var X = new Spring(0, .05), Y = new Spring(0, .05), S = new Spring(1, .0005);
+
+  function bounds() { return { x0: 0, x1: Math.max(0, desk.clientWidth - clock.offsetWidth), y0: MENU, y1: Math.max(MENU, desk.clientHeight - clock.offsetHeight) }; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  // Past an edge the clock follows less and less the further you pull: resistance, not a wall
+  function rb(o, d) { return o * d * .55 / (d + .55 * o); }
+  function rbInv(y, d) { y = Math.min(y, d * .98); return y * d / (.55 * (d - y)); }
+  function rubber(v, lo, hi, d) { return v < lo ? lo - rb(lo - v, d) : v > hi ? hi + rb(v - hi, d) : v; }
+  function unrubber(v, lo, hi, d) { return v < lo ? lo - rbInv(lo - v, d) : v > hi ? hi + rbInv(v - hi, d) : v; }
+  // Where a flick would come to rest, using the scroll-view deceleration curve
+  function project(v) { return v / 1000 * .99 / (1 - .99); }
+
+  function render() { clock.style.transform = "translate3d(" + X.x.toFixed(2) + "px," + Y.x.toFixed(2) + "px,0) scale(" + S.x.toFixed(4) + ")"; }
+  function remember() { var b = bounds(); fx = b.x1 > b.x0 ? (X.to - b.x0) / (b.x1 - b.x0) : 0; fy = b.y1 > b.y0 ? (Y.to - b.y0) / (b.y1 - b.y0) : 0; }
+  function frame(t) {
+    var dt = lastT ? Math.min((t - lastT) / 1000, 1 / 30) : 1 / 60, moving = false;
+    lastT = t;
+    [X, Y, S].forEach(function (s) { if (drag && s !== S) return; s.step(dt); if (!s.settled()) moving = true; });
+    render();
+    if (moving) raf = requestAnimationFrame(frame); else { raf = 0; lastT = 0; if (!drag) remember(); }
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+
+  // Hand positioning over from CSS (right/top) to transform, keeping the clock where CSS put it
+  X.x = X.to = clock.offsetLeft; Y.x = Y.to = clock.offsetTop;
+  clock.style.left = "0"; clock.style.top = "0"; clock.style.right = "auto";
+  render(); remember();
+
+  function track(e) {
+    var r = desk.getBoundingClientRect(), b = bounds();
+    var rx = e.clientX - r.left - drag.gx, ry = e.clientY - r.top - drag.gy;
+    X.x = X.to = rubber(rx, b.x0, b.x1, desk.clientWidth); Y.x = Y.to = rubber(ry, b.y0, b.y1, desk.clientHeight);
+    drag.hist.push({ t: e.timeStamp, x: X.x, y: Y.x });
+    while (drag.hist.length > 2 && e.timeStamp - drag.hist[0].t > 100) drag.hist.shift();
   }
   clock.addEventListener("pointerdown", function (e) {
     if (e.button !== 0) return;
-    drag = { id: e.pointerId, dx: e.clientX - clock.offsetLeft, dy: e.clientY - clock.offsetTop };
+    // Catch it wherever it is right now, mid-flight included, and keep the grab offset
+    var r = desk.getBoundingClientRect(), b = bounds();
+    drag = { id: e.pointerId, hist: [],
+      gx: e.clientX - r.left - unrubber(X.x, b.x0, b.x1, desk.clientWidth),
+      gy: e.clientY - r.top - unrubber(Y.x, b.y0, b.y1, desk.clientHeight) };
+    X.v = Y.v = 0;
     clock.setPointerCapture(e.pointerId); clock.classList.add("dragging"); e.preventDefault();
+    track(e);
+    S.set(LIFT, .3, 1); kick(); render();
   });
   clock.addEventListener("pointermove", function (e) {
-    if (drag && e.pointerId === drag.id) place(e.clientX - drag.dx, e.clientY - drag.dy);
+    if (!drag || e.pointerId !== drag.id) return;
+    track(e); render();
   });
-  function drop(e) { if (drag && e.pointerId === drag.id) { drag = null; clock.classList.remove("dragging"); } }
-  clock.addEventListener("pointerup", drop); clock.addEventListener("pointercancel", drop);
+  function release(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var h = drag.hist, a = h[0], z = h[h.length - 1], vx = 0, vy = 0;
+    // A pointer that paused before letting go has no momentum left
+    if (z && z.t > a.t && e.timeStamp - z.t < 60) { vx = (z.x - a.x) / (z.t - a.t) * 1000; vy = (z.y - a.y) / (z.t - a.t) * 1000; }
+    vx = clamp(vx, -6000, 6000); vy = clamp(vy, -6000, 6000);
+    var b = bounds(), damping = Math.hypot(vx, vy) > 400 ? .8 : 1; // bounce only when it was thrown
+    X.set(clamp(X.x + project(vx), b.x0, b.x1), .4, damping, vx);
+    Y.set(clamp(Y.x + project(vy), b.y0, b.y1), .4, damping, vy);
+    S.set(1, .3, 1);
+    drag = null; clock.classList.remove("dragging"); kick();
+  }
+  clock.addEventListener("pointerup", release); clock.addEventListener("pointercancel", release);
+  clock.addEventListener("lostpointercapture", release);
   clock.addEventListener("keydown", function (e) {
     var step = e.shiftKey ? 40 : 10, k = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (k) { e.preventDefault(); place(clock.offsetLeft + k[0], clock.offsetTop + k[1]); }
+    if (!k || drag) return;
+    e.preventDefault();
+    // Retarget from the live position and keep the velocity, so held keys glide rather than stutter
+    var b = bounds();
+    X.set(clamp(X.to + k[0], b.x0, b.x1), .3, 1); Y.set(clamp(Y.to + k[1], b.y0, b.y1), .3, 1); kick();
   });
-  addEventListener("resize", function () { if (clock.style.right === "auto") place(clock.offsetLeft, clock.offsetTop); });
-
-  document.getElementById("roleTag").addEventListener("mouseenter", function (e) { window.river && window.river.burst(e.currentTarget); });
+  function fit() {
+    if (drag) return;
+    var b = bounds();
+    X.x = X.to = b.x0 + fx * (b.x1 - b.x0); Y.x = Y.to = b.y0 + fy * (b.y1 - b.y0); X.v = Y.v = 0;
+    render();
+  }
+  addEventListener("resize", fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 })();
