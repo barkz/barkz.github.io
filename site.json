@@ -19,6 +19,11 @@
       "og_description": "A floating desktop clock for macOS. Free, no ads, no notifications.",
       "scripts": ["home.js"]
     },
+    "wudo.html": {
+      "title": "Wudo · WuBu",
+      "description": "Wudo is a macOS to-do app that feels like Apple Stickies: floating pastel sticky-notes with checklists, due dates, reminders and quick capture.",
+      "og_description": "Sticky-notes that are to-do lists. Due dates, reminders, quick capture — for macOS."
+    },
     "blog.html": {
       "title": "Blog · WuBu",
       "description": "Notes from a small Apple software studio. Build logs, decisions and the occasional detour.",

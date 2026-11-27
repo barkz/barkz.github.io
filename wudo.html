@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- build:head -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wudo · WuBu</title>
+<meta name="description" content="Wudo is a macOS to-do app that feels like Apple Stickies: floating pastel sticky-notes with checklists, due dates, reminders and quick capture.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Wudo · WuBu">
+<meta property="og:description" content="Sticky-notes that are to-do lists. Due dates, reminders, quick capture — for macOS.">
+<meta property="og:url" content="https://wubu.ai/wudo.html">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="site.css?v=19">
+<!-- /build -->
+<style>
+  /* ---- Wudo page, scoped. Reuses the site's tokens so it stays native. ---- */
+  .w-hero { padding-block: clamp(40px, 8vw, 88px) 24px; text-align: center; }
+  .w-hero .icon { width: 108px; height: 108px; border-radius: 24px; box-shadow: var(--shadow); }
+  .w-hero h1 { font: 800 clamp(48px, 9vw, 92px)/1 var(--display); letter-spacing: -.03em; margin: 18px 0 6px; }
+  .w-hero .tag { font: 600 clamp(19px, 3vw, 26px)/1.25 var(--rounded); color: var(--accent); }
+  .w-hero .bio { max-width: 34em; margin: 14px auto 0; color: var(--muted); font-size: 19px; }
+  .w-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+  .w-btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 999px;
+           font: 600 16px var(--sans); text-decoration: none; }
+  .w-btn.primary { background: var(--accent); color: var(--on-accent); }
+  .w-btn.ghost { background: var(--fill); color: var(--fg); border: 1px solid var(--line); }
+
+  /* ---- Desktop + note mockup ---- */
+  .wstage { margin: 8px auto 0; max-width: 820px; }
+  .wdesk { position: relative; border-radius: 18px; padding: 44px 30px 70px;
+           background: linear-gradient(160deg, #cfd6e6, #aeb8cf); box-shadow: var(--shadow); overflow: hidden; }
+  .wmenubar { position: absolute; inset: 0 0 auto 0; height: 26px; display: flex; align-items: center;
+              justify-content: space-between; padding: 0 12px; background: rgba(255,255,255,.55);
+              backdrop-filter: blur(8px); font: 600 12px var(--sans); color: #1d1d1f; }
+  .wmenubar span { font-weight: 500; margin-left: 12px; opacity: .7; }
+  .wmenubar b { margin-right: 4px; }
+
+  .wnote { border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.22); }
+  .wnote-peek { position: absolute; width: 190px; height: 190px; }
+  .wnote-pink { background: #FFC9DA; top: 70px; left: 26px; transform: rotate(-6deg); }
+  .wnote-pink::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 30px; border-radius: 12px 12px 0 0; background: #FFB2CB; }
+  .wnote-sky { background: #CDE5FF; bottom: 48px; right: 26px; transform: rotate(5deg); }
+  .wnote-sky::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 30px; border-radius: 12px 12px 0 0; background: #B6D8FF; }
+
+  .wnote-front { position: relative; width: min(430px, 82%); margin: 10px auto 0; background: #FFF3B0;
+                 color: #2a2622; overflow: hidden; }
+  .wbar { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 12px; background: #F4E383; }
+  .wbar i { width: 13px; height: 13px; border-radius: 50%; background: rgba(42,38,34,.18); }
+  .wbar .wtools { margin-left: auto; font: 600 13px var(--rounded); color: rgba(42,38,34,.5); letter-spacing: .02em; }
+  .wprog { height: 6px; margin: 12px 16px 2px; border-radius: 3px; background: rgba(42,38,34,.12); }
+  .wprog i { display: block; height: 100%; width: 34%; border-radius: 3px; background: rgba(42,38,34,.45); }
+  .wlist { list-style: none; margin: 0; padding: 8px 16px 20px; display: grid; gap: 12px; }
+  .wrow { display: flex; align-items: center; gap: 10px; font: 500 18px/1.1 var(--rounded); }
+  .wbox { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 2.5px solid rgba(42,38,34,.55);
+          display: grid; place-items: center; }
+  .wbox.wbox-empty { border-color: rgba(42,38,34,.3); }
+  .wbox svg { width: 13px; height: 13px; opacity: 0; }
+  .wtext { position: relative; }
+  .wtext.wmuted { color: rgba(42,38,34,.32); }
+  .wstrike { position: absolute; left: -3px; right: -3px; top: 52%; height: 2.6px; border-radius: 2px;
+             background: #223BA0; transform: scaleX(0); transform-origin: left; }
+  .wpill { margin-left: auto; font: 600 12px var(--rounded); padding: 3px 9px; border-radius: 999px;
+           background: rgba(42,38,34,.1); color: rgba(42,38,34,.6); white-space: nowrap; }
+  .wpill-red { background: rgba(215,0,21,.14); color: #D70015; }
+  .wcaption { text-align: center; margin-top: 14px; color: var(--muted); font: 500 14px var(--rounded); }
+
+  /* ---- Feature grid ---- */
+  .wfeats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 28px; }
+  .wfeat { background: var(--fill); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .wfeat .ic { width: 46px; height: 46px; border-radius: 13px; background: var(--accent-fill); display: grid;
+               place-items: center; font-size: 24px; }
+  .wfeat h3 { margin: 14px 0 6px; font: 700 20px var(--display); }
+  .wfeat p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.45; }
+
+  /* ---- Spec / release ---- */
+  .wspec { display: grid; gap: 1px; margin-top: 24px; border: 1px solid var(--line); border-radius: 16px;
+           overflow: hidden; background: var(--line); }
+  .wspec div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 18px; background: var(--bg); }
+  .wspec dt { color: var(--muted); font-weight: 500; }
+  .wspec dd { margin: 0; font-weight: 600; }
+  .wkb { display: inline-block; font: 600 13px var(--mono); background: var(--fill); border: 1px solid var(--line);
+         border-radius: 7px; padding: 2px 7px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .wrow-demo .wbox { animation: wFill 6s var(--ease) infinite; }
+    .wrow-demo .wbox svg { animation: wShow 6s var(--ease) infinite; }
+    .wrow-demo .wstrike { animation: wStrike 6s var(--ease) infinite; }
+    .wrow-demo .wtext { animation: wMute 6s var(--ease) infinite; }
+    .wprog i { animation: wProg 6s var(--ease) infinite; }
+  }
+  @keyframes wFill  { 0%,15% { background: transparent; border-color: rgba(42,38,34,.55); }
+                      26%,86% { background: rgba(42,38,34,.55); border-color: rgba(42,38,34,.55); }
+                      96%,100% { background: transparent; } }
+  @keyframes wShow  { 0%,18% { opacity: 0; } 30%,86% { opacity: 1; } 96%,100% { opacity: 0; } }
+  @keyframes wStrike{ 0%,16% { transform: scaleX(0); } 30%,86% { transform: scaleX(1); } 96%,100% { transform: scaleX(0); } }
+  @keyframes wMute  { 0%,16% { color: #2a2622; } 30%,86% { color: #8a8378; } 96%,100% { color: #2a2622; } }
+  @keyframes wProg  { 0%,16% { width: 34%; } 30%,86% { width: 67%; } 96%,100% { width: 34%; } }
+</style>
+</head>
+<body>
+<div class="page">
+<!-- build:nav -->
+<header class="nav">
+  <div class="wrap">
+    <a class="mark" href="index.html"><i class="squares" aria-hidden="true"><i></i><i></i><i></i><i></i></i><b>WUBU<span>.</span>AI</b></a>
+    <ul>
+      <li><a class="link" href="index.html#releases"><sup>01</sup>The apps</a></li>
+      <li><a class="link" href="blog.html"><sup>02</sup>Blog</a></li>
+      <li><a class="link" href="who.html"><sup>03</sup>Who</a></li>
+      <li><a class="link" href="support.html"><sup>04</sup>Support</a></li>
+      <li><a class="link" href="fun-things.html"><sup>05</sup>Fun things</a></li>
+    </ul>
+  </div>
+</header>
+<!-- /build -->
+
+<main class="wrap">
+  <section class="w-hero" id="top">
+    <img class="icon" src="wudo-icon.png" width="108" height="108" alt="Wudo app icon — a yellow legal pad">
+    <h1>Wudo</h1>
+    <p class="tag">Sticky-notes that are to-do lists.</p>
+    <p class="bio">A native macOS app that feels like Apple Stickies — floating pastel
+      notes you pin to your desktop, where every line is a checkbox. With due dates,
+      reminders, paper styles and quick capture from anywhere.</p>
+    <div class="w-cta">
+      <a class="w-btn primary" href="#get">Get Wudo</a>
+      <a class="w-btn ghost" href="https://github.com/barkz/wudo">View on GitHub</a>
+    </div>
+  </section>
+
+  <div class="wstage" aria-label="A Wudo checklist note on the macOS desktop">
+    <div class="wdesk">
+      <div class="wmenubar"><div><b>Wudo</b><span>File</span><span>Edit</span><span>Window</span></div><div>Thu 10:24 AM</div></div>
+      <div class="wnote wnote-peek wnote-pink" aria-hidden="true"></div>
+      <div class="wnote wnote-peek wnote-sky" aria-hidden="true"></div>
+      <div class="wnote wnote-front">
+        <div class="wbar"><i></i><i></i><span class="wtools">A a · B I U · 📌</span></div>
+        <div class="wprog"><i></i></div>
+        <ul class="wlist">
+          <li class="wrow"><span class="wbox"></span><span class="wtext">Finish the Wudo mockups</span><span class="wpill">📅 Tomorrow</span></li>
+          <li class="wrow"><span class="wbox"></span><span class="wtext">Call the dentist</span><span class="wpill wpill-red">📅 Overdue</span></li>
+          <li class="wrow wrow-demo"><span class="wbox"><svg viewBox="0 0 24 24" fill="none" stroke="#FFF3B0" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span><span class="wtext">Buy groceries<i class="wstrike"></i></span></li>
+          <li class="wrow"><span class="wbox wbox-empty"></span><span class="wtext wmuted">New item</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="wcaption">Drag it anywhere · Pin it in place · Lives on your desktop</p>
+  </div>
+
+  <section class="block" id="features">
+    <p class="eyebrow">// Wudo<a class="to-top" href="#top" aria-label="Back to top" title="Back to top"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg></a></p>
+    <h2>A to-do list that stays <em>out of the way</em>.</h2>
+    <p class="intro">No library window, no sidebar, no inbox to tend. Just sticky-notes
+      on your desktop — as many as you like, each its own small list.</p>
+    <div class="wfeats">
+      <article class="wfeat"><div class="ic">✅</div><h3>Checklists</h3><p>Every line is a to-do. Press Return for the next; a hand-drawn pen crosses out what's done.</p></article>
+      <article class="wfeat"><div class="ic">↕️</div><h3>Reorder &amp; tidy</h3><p>Drag rows to reorder. Finished items slide into a tidy, collapsible Completed section.</p></article>
+      <article class="wfeat"><div class="ic">📅</div><h3>Due dates &amp; reminders</h3><p>Give any item a date and get a notification when it's due. Overdue turns red.</p></article>
+      <article class="wfeat"><div class="ic">🎨</div><h3>Colors &amp; paper</h3><p>Seven pastel papers plus Plain, Ruled and Grid styles, per note or as a default.</p></article>
+      <article class="wfeat"><div class="ic">⚡</div><h3>Quick capture</h3><p>Hit <span class="wkb">⌃⌥Space</span> anywhere to drop a task in without breaking focus.</p></article>
+      <article class="wfeat"><div class="ic">🔎</div><h3>Search</h3><p>Find any item across every note and jump straight to the one you need.</p></article>
+    </div>
+  </section>
+
+  <section class="block" id="version">
+    <p class="eyebrow">// Release<a class="to-top" href="#top" aria-label="Back to top" title="Back to top"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg></a></p>
+    <h2>Small, native, and <em>yours</em>.</h2>
+    <p class="intro">Built in SwiftUI for the latest macOS. No accounts, no tracking,
+      no ads — your notes live in a plain JSON file on your Mac.</p>
+    <dl class="wspec">
+      <div><dt>Version</dt><dd>1.0</dd></div>
+      <div><dt>Requires</dt><dd>macOS 27 or later</dd></div>
+      <div><dt>Price</dt><dd>Free</dd></div>
+      <div><dt>Privacy</dt><dd>On-device only · no tracking</dd></div>
+    </dl>
+  </section>
+
+  <section class="block" id="get">
+    <p class="eyebrow">// Get Wudo<a class="to-top" href="#top" aria-label="Back to top" title="Back to top"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg></a></p>
+    <h2>Pin your first note.</h2>
+    <span class="badge"><i></i>Coming soon · Mac App Store</span>
+    <p class="intro">In the meantime, the source lives on GitHub — clone it and run it in Xcode.</p>
+    <div class="links"><a href="https://github.com/barkz/wudo">Wudo on GitHub</a><a href="support.html">Get support</a><a href="who.html">Who is WuBu</a></div>
+    <!-- build:mail features --><div class="mail"><a class="addr" href="mailto:features@wubu.ai">features@wubu.ai</a><button class="copy" type="button" data-copy="features@wubu.ai">Copy email</button></div><!-- /build -->
+  </section>
+
+  <!-- build:footer -->
+  <footer><span>© 2026 WUBU, LLC</span><nav aria-label="Footer"><a href="blog.html">BLOG</a><a href="who.html">WHO</a><a href="support.html">SUPPORT</a><a href="fun-things.html">FUN THINGS</a><a href="privacy.html">PRIVACY</a></nav></footer>
+  <!-- /build -->
+</main>
+</div>
+
+<!-- build:scripts -->
+<script src="site.js?v=19"></script>
+<!-- /build -->
+</body>
+</html>
